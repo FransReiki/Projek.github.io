@@ -124,6 +124,7 @@ function displayQuestion() {
 
 function inputAnswer(answer) {
     answeredQuestion++;
+
     if (repeatStatus) {
         repeatQuestionWorksheet[batchOfRepeatQuestion][currentQuestion].push(answer);
     } else {
@@ -133,7 +134,6 @@ function inputAnswer(answer) {
             divisionWorksheet[currentQuestion].push(answer);
         }
     }
-    saveProgress();
 }
 
 function formatWaktu(dateObj) {
@@ -147,49 +147,91 @@ function controlPanelPerkalian() {
     document.getElementById("startPage").style.display = "none";
     document.getElementById("quizPage").style.display = "block";
 
+    // Mulai waktu
     startTime = new Date();
-    generateQuestion(2);
 
+    // Reset state sesi perkalian
     currentSession = "multiplication";
-    currentWorksheetLength = multiplicationWorksheet.length;
-
-    totalQuestion = currentWorksheetLength;
+    currentQuestion = 0;
     currentProgress = 0;
 
+    repeatStatus = false;
+    repeatQuestionWorksheet = [];
+    batchOfRepeatQuestion = -1;
+
+    // Generate soal perkalian
+    generateQuestion(2);
+
+    currentWorksheetLength = multiplicationWorksheet.length;
+
+    // Total soal awal = jumlah soal perkalian
+    totalQuestion = currentWorksheetLength;
+
+    // answeredQuestion TIDAK di-reset di sini
+    // karena ini adalah counter total soal yang sudah dijawab.
+    // Reset dilakukan oleh restart() saat memulai permainan baru.
+
     document.getElementById("progress").innerHTML =
-        `${currentProgress}/${totalQuestion} Soal`;
+        `${answeredQuestion}/${totalQuestion} Soal`;
 
     document.getElementById("question").innerHTML =
         `<h3>Sesi 1: Perkalian</h3>` + displayQuestion();
 
     let answerInput = document.getElementById("answer");
-    if (answerInput) answerInput.focus();
+
+    if (answerInput) {
+        answerInput.value = "";
+        answerInput.style.display = "inline-block";
+        answerInput.focus();
+    }
+
+    let nextButton = document.getElementById("nextButton");
+
+    if (nextButton) {
+        nextButton.style.display = "inline-block";
+    }
 }
 
 function controlPanelDivision() {
+    // Pindah ke sesi pembagian
+    currentSession = "division";
+
+    // Mulai dari soal pertama pembagian
+    currentQuestion = 0;
+    currentProgress = 0;
+
+    // Pembagian dimulai sebagai sesi normal,
+    // bukan remedi dari sesi sebelumnya.
     repeatStatus = false;
     repeatQuestionWorksheet = [];
     batchOfRepeatQuestion = -1;
-    currentQuestion = 0;
 
-    currentSession = "division";
+    // Gunakan worksheet pembagian yang sudah dibuat
     currentWorksheetLength = divisionWorksheet.length;
 
-    totalQuestion = currentWorksheetLength;
-    currentProgress = 0;
+    // Total soal = jumlah soal yang harus dikerjakan
+    // pada sesi pembagian.
+    //
+    // answeredQuestion TIDAK di-reset karena ini adalah
+    // counter total soal yang sudah dijawab sepanjang kuis.
+    totalQuestion = answeredQuestion + currentWorksheetLength;
 
     document.getElementById("answer").style.display = "inline-block";
 
-    let nextButton = document.querySelector("#quizPage button");
-    if (nextButton) nextButton.style.display = "inline-block";
+    let nextButton = document.getElementById("nextButton");
+
+    if (nextButton) {
+        nextButton.style.display = "inline-block";
+    }
 
     document.getElementById("progress").innerHTML =
-        `${currentProgress}/${totalQuestion} Soal`;
+        `${answeredQuestion}/${totalQuestion} Soal`;
 
     document.getElementById("question").innerHTML =
         `<h3>Sesi 2: Pembagian</h3>` + displayQuestion();
 
     let answerInput = document.getElementById("answer");
+
     if (answerInput) {
         answerInput.value = "";
         answerInput.focus();
@@ -207,21 +249,30 @@ function next() {
         return;
     }
 
+    // Simpan jawaban + tambah answeredQuestion 1x
     inputAnswer(answer);
+
+    // Progress soal yang sedang berjalan
     currentProgress++;
-    answeredQuestion++; // PERBAIKAN: Sinkronisasi penambahan jumlah soal terjawab
+
+    // Kosongkan input
     answerInput.value = "";
 
+    // Tentukan worksheet yang sedang aktif
     let activeWorksheet = repeatStatus
         ? repeatQuestionWorksheet[batchOfRepeatQuestion]
         : (currentSession === "multiplication"
             ? multiplicationWorksheet
             : divisionWorksheet);
 
+    // Jika sudah menjawab soal terakhir pada worksheet aktif
     if (currentQuestion === currentWorksheetLength - 1) {
 
         checkResult(activeWorksheet);
 
+        // =========================
+        // MASIH ADA SOAL YANG SALAH
+        // =========================
         if (isRepeatQuestion(activeWorksheet)) {
 
             generateRepeatQuestion(activeWorksheet);
@@ -232,10 +283,9 @@ function next() {
             currentWorksheetLength =
                 repeatQuestionWorksheet[batchOfRepeatQuestion].length;
 
-            // Tambahkan jumlah soal remedi
+            // Tambahkan jumlah soal remedi ke total soal
             totalQuestion += currentWorksheetLength;
 
-            // Progress tetap di soal terakhir
             document.getElementById("progress").innerHTML =
                 `${answeredQuestion}/${totalQuestion} Soal`;
 
@@ -250,16 +300,27 @@ function next() {
 
             answerInput.focus();
 
-        } else {
+        }
 
+        // =========================
+        // SEMUA SOAL BENAR
+        // =========================
+        else {
+
+            // =========================
+            // PERKALIAN SELESAI
+            // =========================
             if (currentSession === "multiplication") {
 
                 document.getElementById("progress").innerHTML = "";
                 document.getElementById("answer").style.display = "none";
 
-                // PERBAIKAN: Menyembunyikan tombol menggunakan ID yang sesuai dengan HTML baru
-                let nextButton = document.getElementById("nextButton");
-                if (nextButton) nextButton.style.display = "none";
+                let nextButton =
+                    document.getElementById("nextButton");
+
+                if (nextButton) {
+                    nextButton.style.display = "none";
+                }
 
                 document.getElementById("question").innerHTML = `
                     <p style="color:green;font-weight:bold">
@@ -271,16 +332,25 @@ function next() {
                     </button>
                 `;
 
-            } else {
-
-                document.getElementById("progress").innerHTML = "";
-                printFinalResult();
-
             }
 
+            // =========================
+            // PEMBAGIAN SELESAI
+            // =========================
+            else {
+
+                document.getElementById("progress").innerHTML = "";
+
+                printFinalResult();
+            }
         }
 
-    } else {
+    }
+
+    // =========================
+    // MASIH ADA SOAL BERIKUTNYA
+    // =========================
+    else {
 
         currentQuestion++;
 
@@ -291,7 +361,9 @@ function next() {
             ? "Sesi 1: Perkalian"
             : "Sesi 2: Pembagian";
 
-        if (repeatStatus) title += " (Remedi)";
+        if (repeatStatus) {
+            title += " (Remedi)";
+        }
 
         document.getElementById("question").innerHTML =
             `<h3>${title}</h3>` + displayQuestion();
@@ -299,6 +371,7 @@ function next() {
         answerInput.focus();
     }
 
+    // Simpan progress setelah seluruh state diperbarui
     saveProgress();
 }
 
@@ -316,7 +389,7 @@ function printFinalResult() {
     // Tampilkan halaman hasil
     document.getElementById("resultPage").style.display = "block";
 
-    // Isi hasil
+    // Tampilkan hasil akhir
     document.getElementById("correct").innerHTML = `
         🎉 Selesai! 🎉<br><br>
 
@@ -329,6 +402,7 @@ function printFinalResult() {
     document.getElementById("wrong").innerHTML =
         "Silakan pilih <b>Lihat Tabel Hasil</b> atau <b>Main Lagi</b>.";
 
+    // Hapus progress karena permainan sudah selesai
     localStorage.removeItem("quizProgress");
 }
 
@@ -385,9 +459,54 @@ document.addEventListener("DOMContentLoaded", () => {
 function controlPanelPembagianLangsung() {
     document.getElementById("startPage").style.display = "none";
     document.getElementById("quizPage").style.display = "block";
+
+    // Mulai waktu
     startTime = new Date();
+
+    // Reset state permainan
+    currentSession = "division";
+    currentQuestion = 0;
+    currentProgress = 0;
+
+    repeatStatus = false;
+    repeatQuestionWorksheet = [];
+    batchOfRepeatQuestion = -1;
+
+    // Generate soal
     generateQuestion(2);
-    controlPanelDivision();
+
+    // Tentukan panjang worksheet pembagian
+    currentWorksheetLength = divisionWorksheet.length;
+
+    // Karena mulai langsung dari pembagian,
+    // total soal = jumlah soal pembagian
+    totalQuestion = currentWorksheetLength;
+
+    // Tampilkan input dan tombol Next
+    let answerInput = document.getElementById("answer");
+
+    if (answerInput) {
+        answerInput.value = "";
+        answerInput.style.display = "inline-block";
+    }
+
+    let nextButton = document.getElementById("nextButton");
+
+    if (nextButton) {
+        nextButton.style.display = "inline-block";
+    }
+
+    // Tampilkan progress
+    document.getElementById("progress").innerHTML =
+        `${answeredQuestion}/${totalQuestion} Soal`;
+
+    // Tampilkan soal pertama
+    document.getElementById("question").innerHTML =
+        `<h3>Sesi 2: Pembagian</h3>` + displayQuestion();
+
+    if (answerInput) {
+        answerInput.focus();
+    }
 }
 
 // Update fungsi ini di main.js agar ID-nya merujuk ke tableResultPage
@@ -430,25 +549,40 @@ function tableResult() {
 
 // Update fungsi ini di main.js agar ikut mereset halaman tabel baru
 function restart() {
-    // Reset data soal
+    // =========================
+    // RESET DATA SOAL
+    // =========================
+
     mathEquations = [];
     multiplicationWorksheet = [];
     divisionWorksheet = [];
     repeatQuestionWorksheet = [];
 
-    // Reset status pengerjaan
+    // =========================
+    // RESET STATUS PENGERJAAN
+    // =========================
+
     currentQuestion = 0;
     currentWorksheetLength = 0;
+
     repeatStatus = false;
     batchOfRepeatQuestion = -1;
+
     currentSession = "multiplication";
 
-    // Reset progress
+    // =========================
+    // RESET PROGRESS
+    // =========================
+
     totalQuestion = 0;
     answeredQuestion = 0;
-    currentProgress = 0; // Menambahkan reset untuk progress tracker Anda
+    currentProgress = 0;
 
     startTime = null;
+
+    // =========================
+    // RESET TAMPILAN HALAMAN
+    // =========================
 
     document.getElementById("resultPage").style.display = "none";
     document.getElementById("tableResultPage").style.display = "none";
@@ -458,60 +592,105 @@ function restart() {
     document.getElementById("progress").innerHTML = "";
     document.getElementById("question").innerHTML = "";
 
-    let answerInput = document.getElementById("answer");
-    answerInput.value = "";
-    answerInput.style.display = "inline-block";
+    // =========================
+    // RESET INPUT JAWABAN
+    // =========================
 
-    // PERBAIKAN: Memastikan tombol Enter muncul kembali dengan ID yang akurat
+    let answerInput = document.getElementById("answer");
+
+    if (answerInput) {
+        answerInput.value = "";
+        answerInput.style.display = "inline-block";
+    }
+
+    // =========================
+    // TAMPILKAN KEMBALI TOMBOL NEXT
+    // =========================
+
     let nextButton = document.getElementById("nextButton");
+
     if (nextButton) {
         nextButton.style.display = "inline-block";
     }
+
+    // =========================
+    // HAPUS DATA PROGRESS LAMA
+    // =========================
+
     localStorage.removeItem("quizProgress");
 }
 
 
 function saveProgress() {
     const data = {
-        currentSession,
-        currentQuestion,
-        currentWorksheetLength,
-        answeredQuestion,
-        totalQuestion,
-        repeatStatus,
-        batchOfRepeatQuestion,
+        // Status sesi
+        currentSession: currentSession,
+        currentQuestion: currentQuestion,
+        currentWorksheetLength: currentWorksheetLength,
 
-        multiplicationWorksheet,
-        divisionWorksheet,
-        repeatQuestionWorksheet,
+        // Progress
+        answeredQuestion: answeredQuestion,
+        totalQuestion: totalQuestion,
+        currentProgress: currentProgress,
 
-        startTime
+        // Status remedi
+        repeatStatus: repeatStatus,
+        batchOfRepeatQuestion: batchOfRepeatQuestion,
+
+        // Data worksheet
+        multiplicationWorksheet: multiplicationWorksheet,
+        divisionWorksheet: divisionWorksheet,
+        repeatQuestionWorksheet: repeatQuestionWorksheet,
+
+        // Waktu mulai
+        startTime: startTime
     };
 
-    localStorage.setItem("quizProgress", JSON.stringify(data));
+    localStorage.setItem(
+        "quizProgress",
+        JSON.stringify(data)
+    );
 }
-
 function loadProgress() {
 
-    const data = JSON.parse(localStorage.getItem("quizProgress"));
+    const savedData = localStorage.getItem("quizProgress");
 
-    if (!data) return false;
+    if (!savedData) {
+        return false;
+    }
 
+    const data = JSON.parse(savedData);
+
+    // Status sesi
     currentSession = data.currentSession;
     currentQuestion = data.currentQuestion;
     currentWorksheetLength = data.currentWorksheetLength;
 
+    // Progress
     answeredQuestion = data.answeredQuestion;
     totalQuestion = data.totalQuestion;
 
+    // currentProgress mungkin belum ada
+    // pada data lama, jadi gunakan answeredQuestion
+    // sebagai fallback.
+    currentProgress =
+        data.currentProgress !== undefined
+            ? data.currentProgress
+            : answeredQuestion;
+
+    // Status remedi
     repeatStatus = data.repeatStatus;
     batchOfRepeatQuestion = data.batchOfRepeatQuestion;
 
+    // Data worksheet
     multiplicationWorksheet = data.multiplicationWorksheet;
     divisionWorksheet = data.divisionWorksheet;
     repeatQuestionWorksheet = data.repeatQuestionWorksheet;
 
-    startTime = new Date(data.startTime);
+    // Pulihkan waktu mulai
+    startTime = data.startTime
+        ? new Date(data.startTime)
+        : new Date();
 
     return true;
 }
