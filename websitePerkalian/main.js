@@ -94,22 +94,34 @@ function isRepeatQuestion(worksheetResult) {
 function generateRepeatQuestion(worksheetResult) {
     let tempFalseAns = [];
     let tempQuestionList = [];
+
+    // Ambil semua soal yang salah
     for (let i = 0; i < worksheetResult.length; i++) {
         if (worksheetResult[i][2] === false) {
             tempFalseAns.push(worksheetResult[i][0]);
         }
     }
 
+    // Acak soal yang salah
     for (let i = tempFalseAns.length - 1; i > 0; i--) {
         let j = Math.floor(Math.random() * (i + 1));
-        [tempFalseAns[i], tempFalseAns[j]] = [tempFalseAns[j], tempFalseAns[i]];
+        [tempFalseAns[i], tempFalseAns[j]] =
+            [tempFalseAns[j], tempFalseAns[i]];
     }
 
+    // Masukkan soal salah ke worksheet remedi
     for (let i = 0; i < tempFalseAns.length; i++) {
         tempQuestionList.push([tempFalseAns[i]]);
     }
+
+    // Simpan batch remedi
     repeatQuestionWorksheet.push(tempQuestionList);
+
+    // Naikkan nomor batch
     batchOfRepeatQuestion++;
+
+    // Kembalikan jumlah soal remedi
+    return tempQuestionList.length;
 }
 
 function displayQuestion() {
@@ -249,15 +261,6 @@ function next() {
         return;
     }
 
-    // Simpan jawaban + tambah answeredQuestion 1x
-    inputAnswer(answer);
-
-    // Progress soal yang sedang berjalan
-    currentProgress++;
-
-    // Kosongkan input
-    answerInput.value = "";
-
     // Tentukan worksheet yang sedang aktif
     let activeWorksheet = repeatStatus
         ? repeatQuestionWorksheet[batchOfRepeatQuestion]
@@ -265,16 +268,57 @@ function next() {
             ? multiplicationWorksheet
             : divisionWorksheet);
 
-    // Jika sudah menjawab soal terakhir pada worksheet aktif
+    // Ambil soal yang sedang dikerjakan
+    let currentQuestionData = activeWorksheet[currentQuestion];
+    let questionText = currentQuestionData[0];
+
+    // Pecah soal untuk menentukan jawaban benar
+    let tempSplit = questionText.split(' ');
+
+    let angka1 = parseInt(tempSplit[0]);
+    let operator = tempSplit[1];
+    let angka2 = parseInt(tempSplit[2]);
+
+    let correctAnswer =
+        operator === "x"
+            ? angka1 * angka2
+            : angka1 / angka2;
+
+    // Cek apakah jawaban benar
+    let isCorrect = correctAnswer === answer;
+
+    // Simpan jawaban
+    inputAnswer(answer);
+
+    // Jawaban sudah selesai dikerjakan
+    currentProgress++;
+
+    // Kalau jawaban SALAH,
+    // langsung tambahkan 1 soal ke total soal.
+    if (!isCorrect) {
+        totalQuestion++;
+    }
+
+    // Kosongkan input
+    answerInput.value = "";
+
+    // ==========================================
+    // JIKA SOAL TERAKHIR
+    // ==========================================
+
     if (currentQuestion === currentWorksheetLength - 1) {
 
+        // Periksa seluruh worksheet
         checkResult(activeWorksheet);
 
-        // =========================
-        // MASIH ADA SOAL YANG SALAH
-        // =========================
+        // ==========================================
+        // ADA SOAL SALAH → REMEDI
+        // ==========================================
+
         if (isRepeatQuestion(activeWorksheet)) {
 
+            // Buat daftar soal yang salah
+            // untuk dikerjakan sebagai remedi
             generateRepeatQuestion(activeWorksheet);
 
             repeatStatus = true;
@@ -283,13 +327,13 @@ function next() {
             currentWorksheetLength =
                 repeatQuestionWorksheet[batchOfRepeatQuestion].length;
 
-            // Tambahkan jumlah soal remedi ke total soal
-            totalQuestion += currentWorksheetLength;
-
             document.getElementById("progress").innerHTML =
                 `${answeredQuestion}/${totalQuestion} Soal`;
 
-            alert("Ada jawaban yang salah. Mari ulangi soal yang salah!");
+            alert(
+                "Ada jawaban yang salah. " +
+                "Mari ulangi soal yang salah!"
+            );
 
             let title = currentSession === "multiplication"
                 ? "Sesi 1: Perkalian (Remedi)"
@@ -302,18 +346,22 @@ function next() {
 
         }
 
-        // =========================
+        // ==========================================
         // SEMUA SOAL BENAR
-        // =========================
+        // ==========================================
+
         else {
 
-            // =========================
+            // ==========================================
             // PERKALIAN SELESAI
-            // =========================
+            // ==========================================
+
             if (currentSession === "multiplication") {
 
                 document.getElementById("progress").innerHTML = "";
-                document.getElementById("answer").style.display = "none";
+
+                document.getElementById("answer").style.display =
+                    "none";
 
                 let nextButton =
                     document.getElementById("nextButton");
@@ -331,12 +379,12 @@ function next() {
                         Lanjut ke Sesi Pembagian
                     </button>
                 `;
-
             }
 
-            // =========================
+            // ==========================================
             // PEMBAGIAN SELESAI
-            // =========================
+            // ==========================================
+
             else {
 
                 document.getElementById("progress").innerHTML = "";
@@ -347,9 +395,10 @@ function next() {
 
     }
 
-    // =========================
+    // ==========================================
     // MASIH ADA SOAL BERIKUTNYA
-    // =========================
+    // ==========================================
+
     else {
 
         currentQuestion++;
@@ -371,7 +420,7 @@ function next() {
         answerInput.focus();
     }
 
-    // Simpan progress setelah seluruh state diperbarui
+    // Simpan progress
     saveProgress();
 }
 
